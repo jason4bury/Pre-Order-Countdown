@@ -11,7 +11,7 @@ First release.
 
 ### Added
 - A list of pre-orders: title, kind (4K Blu-Ray, Blu-Ray, CD, DVD, Lego, PS5 or Other), edition, release date (a day, a month, a year or not known yet), shop, order number, price, paid (not yet, deposit or instalments, or in full), web link, notes and a cover picture.
-- Instalments: when each payment comes out and how much (or the first date and how many, one a month, with what's left split evenly). Still to pay counts down as they come out; the row shows the next one, the banner warns before it, the details tick off the ones paid, and the CSV and calendar files include them.
+- Instalments: when each payment comes out (typed or picked from a calendar) and how much (or the first date and how many, one a month, with what's left split evenly). Still to pay counts down as they come out; the row shows the next one, the banner warns before it, the details tick off the ones paid, and the CSV and calendar files include them.
 - Countdowns: a big days-to-go number on each row, the soonest first; On order, Arrived, Cancelled and Everything tabs with counts; find with Clear; a Kind filter.
 - Release date changes kept with the day they were made, shown in the details and counted on the row.
 - Warnings in the app: a banner for what's out today and within the warning time (with what's still to pay), anything due this month, and anything out but not arrived.

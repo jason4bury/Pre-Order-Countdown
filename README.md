@@ -14,7 +14,7 @@ Pre-order Countdown is a PowerShell/WPF tool that keeps everything you've pre-or
 
 - **Countdowns**: a big days-to-go number on every row, the soonest first. Release dates can be a day, just a month, just a year, or not known yet.
 - **Kinds**: 4K Blu-Ray, Blu-Ray, CD, DVD, Lego, PS5 or Other, with the edition (such as Steelbook or Collector's edition) and a cover picture if you want one.
-- **Deposits and instalments**: for shops that let you pay in parts (such as Amazon), add when each instalment comes out and how much, or the first date and how many to add one each month (leave the amount empty to split what's left evenly). Still to pay goes down as each one comes out, the banner warns you before the next, and the calendar file includes them.
+- **Deposits and instalments**: for shops that let you pay in parts (such as Amazon), add when each instalment comes out (type it or pick it from a calendar) and how much, or the first date and how many to add one each month (leave the amount empty to split what's left evenly). Still to pay goes down as each one comes out, the banner warns you before the next, and the calendar file includes them.
 - **The order details**: the shop, the order number (with a Copy button), the price, a web link, and whether it's paid for: not yet, a deposit (and how much), or in full, with what's still to pay.
 - **Dates that move**: change a release date and the old one is kept, so the details show every change and the list says how often it has slipped.
 - **Warnings in the app**: a banner lists what's out today and within the warning time (a week to start with), anything due this month, and anything whose day has passed but hasn't arrived.

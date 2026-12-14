@@ -612,7 +612,7 @@ Pre-order Countdown keeps everything you've pre-ordered in one list: games, film
 ADDING A PRE-ORDER
 Add pre-order (or Ctrl+N) opens a form: what it is, the kind (4K Blu-Ray, Blu-Ray, CD, DVD, Lego, PS5 or Other) and the edition (such as Steelbook, Collector's edition or Signed; the arrow lists the ones you've used). The release date can be a day, just a month, just a year or not known yet: leave the day empty when only the month is known, and leave everything empty when it hasn't been announced.
 On the right: the shop (the arrow lists the shops you've used), the order number, the price, whether it's paid for (Not yet, Deposit or instalments, or Paid in full), a web link to the product or the order, and notes.
-INSTALMENTS: some shops (such as Amazon) let you pay in parts. Pick Deposit or instalments, type the deposit if there was one, then add each instalment: the date it comes out and how much. To add several at once, type the first date, pick how many (the same day each month) and press Add; leave the amount empty to split what's left of the price evenly. An instalment counts as paid once its day comes, so Still to pay goes down by itself. The row shows the next instalment, the banner warns you before one comes out, the details list them all with a tick for the ones gone, and the calendar file includes them.
+INSTALMENTS: some shops (such as Amazon) let you pay in parts. Pick Deposit or instalments, type the deposit if there was one, then add each instalment: the date it comes out (type it, or press the calendar button beside the box and pick the day) and how much. To add several at once, type the first date, pick how many (the same day each month) and press Add; leave the amount empty to split what's left of the price evenly. An instalment counts as paid once its day comes, so Still to pay goes down by itself. The row shows the next instalment, the banner warns you before one comes out, the details list them all with a tick for the ones gone, and the calendar file includes them.
 Choose picture... puts a cover (or any picture) on it; until you do, it shows a picture for its kind.
 
 RELEASE DATES THAT MOVE
@@ -989,6 +989,83 @@ function Show-ValueMenu {
     $menu.PlacementTarget = $Box; $menu.Placement = 'Bottom'; $menu.MinWidth = $Box.ActualWidth
     $menu.IsOpen = $true
 }
+
+# A small month calendar that drops down under a date box, in the app's own look.
+$script:DatePickXaml = @'
+<Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Background="{Card}" BorderBrush="{Line}" BorderThickness="1" CornerRadius="8" Padding="10" TextElement.FontFamily="Segoe UI" TextElement.FontSize="13" TextElement.Foreground="{Ink}">
+  <Border.Resources>
+STYLES
+    <Style x:Key="Day" TargetType="Button">
+      <Setter Property="Width" Value="36"/><Setter Property="Height" Value="32"/><Setter Property="Margin" Value="1"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="{Ink}"/><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6">
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="{Hover}"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+  </Border.Resources>
+  <StackPanel>
+    <DockPanel Margin="0,0,0,6">
+      <Button x:Name="DpPrev" DockPanel.Dock="Left" Style="{StaticResource Icon}" Content="&#xE76B;" Margin="0" ToolTip="Month before"/>
+      <Button x:Name="DpNext" DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE76C;" Margin="0" ToolTip="Next month"/>
+      <TextBlock x:Name="DpTitle" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    </DockPanel>
+    <UniformGrid x:Name="DpNames" Columns="7" Rows="1"/>
+    <UniformGrid x:Name="DpDays" Columns="7"/>
+    <Button x:Name="DpToday" Content="Today" Style="{StaticResource Small}" HorizontalAlignment="Left" Margin="0,6,0,0"/>
+  </StackPanel>
+</Border>
+'@
+
+function Show-DatePick {
+    <# Opens the calendar under $Box; picking a day writes it into the box as 18/12/2026. The popup outlives this call, so its state lives in $script:DatePick. #>
+    param([Windows.Controls.Button]$Button, [Windows.Controls.TextBox]$Box)
+    $root = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml](Expand-Xaml $script:DatePickXaml))))
+    $pop = New-Object Windows.Controls.Primitives.Popup
+    $pop.Child = $root; $pop.StaysOpen = $false; $pop.AllowsTransparency = $true
+    $pop.PlacementTarget = $Box; $pop.Placement = 'Bottom'; $pop.VerticalOffset = 4
+    $cur = ConvertTo-PayDate $Box.Text
+    $m = if ($cur) { $cur } else { Get-Today }
+    $script:DatePick = @{ Pop = $pop; Root = $root; Box = $Box; Picked = $cur; Month = (New-Object DateTime $m.Year, $m.Month, 1) }
+    Update-DatePick
+    $root.FindName('DpPrev').Add_Click({ $script:DatePick.Month = $script:DatePick.Month.AddMonths(-1); Update-DatePick })
+    $root.FindName('DpNext').Add_Click({ $script:DatePick.Month = $script:DatePick.Month.AddMonths(1); Update-DatePick })
+    $root.FindName('DpToday').Add_Click({ Set-DatePick (Get-Today) })
+    $pop.IsOpen = $true
+}
+function Set-DatePick([datetime]$Day) {
+    $dp = $script:DatePick
+    $dp.Box.Text = $Day.ToString('dd/MM/yyyy', $script:Inv); $dp.Pop.IsOpen = $false
+    $dp.Box.Focus() | Out-Null; $dp.Box.CaretIndex = $dp.Box.Text.Length
+}
+function Update-DatePick {
+    <# Draws the month: day names, then six weeks starting on a Monday. #>
+    $dp = $script:DatePick
+    $grid = $dp.Root.FindName('DpDays')
+    $grid.Children.Clear()
+    $dp.Root.FindName('DpTitle').Text = $dp.Month.ToString('MMMM yyyy', $script:UK)
+    $names = $dp.Root.FindName('DpNames')
+    if (-not $names.Children.Count) {
+        foreach ($n in 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su') {
+            $t = New-Object Windows.Controls.TextBlock; $t.Text = $n; $t.FontSize = 12; $t.Foreground = Get-Brush 'Soft'
+            $t.HorizontalAlignment = 'Center'; $t.Margin = '0,0,0,4'; [void]$names.Children.Add($t)
+        }
+    }
+    $first = $dp.Month.AddDays(-((([int]$dp.Month.DayOfWeek) + 6) % 7))
+    for ($n = 0; $n -lt 42; $n++) {
+        $d = $first.AddDays($n)
+        $b = New-Object Windows.Controls.Button; $b.Style = $dp.Root.FindResource('Day'); $b.Content = "$($d.Day)"; $b.Tag = $d
+        $b.ToolTip = $d.ToString('dddd d MMMM yyyy', $script:UK)
+        if ($d.Month -ne $dp.Month.Month) { $b.Foreground = Get-Brush 'Soft'; $b.Opacity = 0.6 }
+        if ($d -eq (Get-Today)) { $b.BorderBrush = Get-Brush 'Accent' }
+        if ($dp.Picked -and $d -eq $dp.Picked) { $b.Background = $script:BrushConv.ConvertFromString($script:AccentColour); $b.Foreground = Get-Brush 'AccentInk'; $b.Opacity = 1 }
+        $b.Add_Click({ Set-DatePick $this.Tag })
+        [void]$grid.Children.Add($b)
+    }
+}
 #endregion DATA
 
 #region FORMS
@@ -1071,12 +1148,15 @@ STYLES
           <ListBox x:Name="EdPayments" Style="{StaticResource MiniList}" Height="96" DisplayMemberPath="Text"/>
           <TextBlock x:Name="EdPayNote" Foreground="{Soft}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
           <Grid Margin="0,6,0,0">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="6"/><ColumnDefinition Width="96"/><ColumnDefinition Width="6"/><ColumnDefinition Width="112"/><ColumnDefinition Width="6"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="6"/><ColumnDefinition Width="90"/><ColumnDefinition Width="6"/><ColumnDefinition Width="108"/><ColumnDefinition Width="6"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <TextBlock Text="Date" Foreground="{Soft}" FontSize="12" Margin="0,0,0,3"/>
             <TextBlock Grid.Column="2" Text="Amount" Foreground="{Soft}" FontSize="12" Margin="0,0,0,3"/>
             <TextBlock Grid.Column="4" Text="How many" Foreground="{Soft}" FontSize="12" Margin="0,0,0,3"/>
-            <TextBox x:Name="EdPayDate" Grid.Row="1" Style="{StaticResource ClearBox}" ToolTip="When it comes out, such as 18/12/2026"/>
+            <DockPanel Grid.Row="1">
+              <Button x:Name="BtnPayCal" DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE787;" Margin="4,0,0,0" ToolTip="Pick the date from a calendar"/>
+              <TextBox x:Name="EdPayDate" Style="{StaticResource ClearBox}" ToolTip="When it comes out, such as 18/12/2026"/>
+            </DockPanel>
             <TextBox x:Name="EdPayAmount" Grid.Row="1" Grid.Column="2" Style="{StaticResource ClearBox}" ToolTip="How much, such as 25 (leave it empty to split what's left evenly)"/>
             <ComboBox x:Name="EdPayTimes" Grid.Row="1" Grid.Column="4" Margin="0" ToolTip="More than one: the same day each month"/>
             <Button x:Name="BtnPayAdd" Grid.Row="1" Grid.Column="6" Content="Add" Style="{StaticResource Small}" Margin="0" ToolTip="Add the instalment(s) to the list"/>
@@ -1106,7 +1186,7 @@ function Show-EditItem {
     $w.Title = if ($Item) { "Change: $($Item.Title)" } else { 'Add a pre-order' }
     $f = @{}
     foreach ($n in 'EdGlyph', 'EdPicture', 'BtnPicture', 'BtnNoPicture', 'EdTitle', 'EdKind', 'BtnEdition', 'EdEdition', 'EdDay', 'EdMonth', 'EdYear', 'EdDateNote',
-                   'BtnShop', 'EdShop', 'EdOrderRef', 'EdPrice', 'EdPaidNo', 'EdPaidDeposit', 'EdPaidYes', 'EdDepositRow', 'EdDeposit', 'BtnPayRemove', 'EdPayments', 'EdPayNote', 'EdPayDate', 'EdPayAmount', 'EdPayTimes', 'BtnPayAdd', 'EdLink', 'EdNotes', 'EdMessage', 'BtnSave', 'BtnCancel') { $f[$n] = $w.FindName($n) }
+                   'BtnShop', 'EdShop', 'EdOrderRef', 'EdPrice', 'EdPaidNo', 'EdPaidDeposit', 'EdPaidYes', 'EdDepositRow', 'EdDeposit', 'BtnPayRemove', 'EdPayments', 'EdPayNote', 'EdPayDate', 'BtnPayCal', 'EdPayAmount', 'EdPayTimes', 'BtnPayAdd', 'EdLink', 'EdNotes', 'EdMessage', 'BtnSave', 'BtnCancel') { $f[$n] = $w.FindName($n) }
     $src = if ($Item) { $Item } else { ConvertTo-Item ([pscustomobject]@{ Title = ''; Kind = $(if ($script:LastKind) { $script:LastKind } else { '4K Blu-Ray' }) }) }
     foreach ($k in $script:Kinds.Keys) { [void]$f.EdKind.Items.Add($k) }
     $f.EdKind.SelectedItem = $src.Kind
@@ -1152,6 +1232,7 @@ function Show-EditItem {
             if (-not $r) { $f.EdMessage.Text = 'Pick the instalment to take off.'; return }
             $pays.Remove($r.P); $f.EdMessage.Text = ''; & $showPays
         })
+    $f.BtnPayCal.Add_Click({ Show-DatePick $f.BtnPayCal $f.EdPayDate })
     $f.BtnPayAdd.Add_Click({
             $d = ConvertTo-PayDate $f.EdPayDate.Text
             if (-not $d) { $f.EdMessage.Text = 'The instalment''s date: type it like 18/12/2026.'; $f.EdPayDate.Focus() | Out-Null; return }
