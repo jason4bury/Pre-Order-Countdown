@@ -1,0 +1,21 @@
+{
+  "AppName": "Pre-order Countdown",
+  "EntryScript": "src\\Pre-Order-Countdown.ps1",
+  "Icon": "assets\\Pre-Order-Countdown.ico",
+  "Side": "Home",
+  "Description": "PowerShell/WPF tool for counting down the days to things you've pre-ordered",
+  "RequireAdmin": false,
+  "Release": {
+    "Files": {
+      "Pre-Order-Countdown.ps1": "src\\Pre-Order-Countdown.ps1",
+      "New-PreorderCountdownShortcut.ps1": "src\\New-PreorderCountdownShortcut.ps1",
+      "Pre-order Countdown.cmd": "release\\Pre-order Countdown.cmd",
+      "assets\\Pre-Order-Countdown.ico": "assets\\Pre-Order-Countdown.ico",
+      "assets\\Pre-Order-Countdown.png": "assets\\Pre-Order-Countdown.png",
+      "README.md": "README.md",
+      "CHANGELOG.md": "CHANGELOG.md",
+      "LICENSE": "LICENSE"
+    },
+    "Shortcut": "New-PreorderCountdownShortcut.ps1"
+  }
+}
