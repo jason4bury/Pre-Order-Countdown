@@ -611,7 +611,8 @@ Pre-order Countdown keeps everything you've pre-ordered in one list: games, film
 
 ADDING A PRE-ORDER
 Add pre-order (or Ctrl+N) opens a form: what it is, the kind (4K Blu-Ray, Blu-Ray, CD, DVD, Lego, PS5 or Other) and the edition (such as Steelbook, Collector's edition or Signed; the arrow lists the ones you've used). The release date can be a day, just a month, just a year or not known yet: leave the day empty when only the month is known, and leave everything empty when it hasn't been announced.
-On the right: the shop (the arrow lists the shops you've used), the order number, the price, whether it's paid for (Not yet, Deposit paid with the amount, or Paid in full), a web link to the product or the order, and notes.
+On the right: the shop (the arrow lists the shops you've used), the order number, the price, whether it's paid for (Not yet, Deposit or instalments, or Paid in full), a web link to the product or the order, and notes.
+INSTALMENTS: some shops (such as Amazon) let you pay in parts. Pick Deposit or instalments, type the deposit if there was one, then add each instalment: the date it comes out and how much. To add several at once, type the first date, pick how many (the same day each month) and press Add; leave the amount empty to split what's left of the price evenly. An instalment counts as paid once its day comes, so Still to pay goes down by itself. The row shows the next instalment, the banner warns you before one comes out, the details list them all with a tick for the ones gone, and the calendar file includes them.
 Choose picture... puts a cover (or any picture) on it; until you do, it shows a picture for its kind.
 
 RELEASE DATES THAT MOVE
@@ -625,7 +626,7 @@ WHEN IT COMES
 Pick a pre-order and press On its way when the shop says it's been sent, and Arrived when it's in your hands (it notes the day). Cancelled moves it to the Cancelled tab, and Back on order puts it back on the list. Open link opens its web link.
 
 THE BANNER
-The banner at the top lists what's out today and within the warning time, anything due this month, anything whose day has passed but hasn't arrived, and what's still to pay for orders out soon.
+The banner at the top lists what's out today and within the warning time, anything due this month, anything whose day has passed but hasn't arrived, what's still to pay for orders out soon, and instalments coming out within the warning time.
 
 EXPORT, CALENDAR AND BACKUPS
 Export... saves the whole list as a spreadsheet (CSV, opens in Excel), or a calendar file (.ics) of the release dates you know to the day, to add to Outlook, Google Calendar or a phone. Backup... saves everything as one zip file, and Restore a backup puts one back (what you had is saved first in the Backups folder, just in case).
@@ -691,6 +692,16 @@ function ConvertTo-Money([string]$Text) {
     if ([double]::TryParse($t, [Globalization.NumberStyles]::Number, $script:Inv, [ref]$v) -and $v -ge 0) { return [Math]::Round($v, 2) }
     return $null
 }
+function ConvertTo-PayDate([string]$Text) {
+    <# '18/12/2026', '18/12/26', '18 Dec 2026', '2026-12-18' -> a date, or $null. #>
+    $t = "$Text".Trim() -replace '[.\-](?=\d)', '/' -replace '\s+', ' '
+    if (-not $t) { return $null }
+    $d = [datetime]::MinValue
+    foreach ($fmt in 'd/M/yyyy', 'd/M/yy', 'd MMM yyyy', 'd MMMM yyyy', 'yyyy/M/d') {
+        if ([datetime]::TryParseExact($t, $fmt, $script:UK, 'None', [ref]$d)) { return $d.Date }
+    }
+    return $null
+}
 function Format-Money($Value) {
     if ($null -eq $Value -or "$Value" -eq '') { return '' }
     $v = [double]$Value
@@ -727,9 +738,12 @@ function ConvertTo-Item($o) {
         Picture = if ("$($o.Picture)" -match '^[\w.-]+\.png$') { [string]$o.Picture } else { '' }
         Added = if ($o.Added) { [string]$o.Added } else { (Get-Today).ToString('yyyy-MM-dd') }
         Changes = $null
+        Payments = $null
     }
     if (-not $i.Year) { $i.Month = 0; $i.Day = 0 } elseif (-not $i.Month) { $i.Day = 0 }
     $i.Changes = New-List @(foreach ($c in @($o.Changes)) { if ($c -and $c.To) { [pscustomobject][ordered]@{ On = [string]$c.On; From = [string]$c.From; To = [string]$c.To } } })
+    # Instalments (such as pay-in-5 at Amazon): when each one comes out, and how much.
+    $i.Payments = New-List @(@(foreach ($p in @($o.Payments)) { if ($p -and "$($p.On)" -match '^\d{4}-\d{2}-\d{2}$' -and "$($p.Amount)" -ne '') { [pscustomobject][ordered]@{ On = [string]$p.On; Amount = [double]$p.Amount } } }) | Sort-Object On)
     return $i
 }
 
@@ -836,17 +850,54 @@ function Get-DueInfo($Item) {
     return $r
 }
 
+function Get-PaymentDate($Payment) { return [datetime]::ParseExact($Payment.On, 'yyyy-MM-dd', $script:Inv) }
+function Test-PaymentGone($Payment) {
+    <# An instalment has come out once its day is here (today counts). #>
+    return ((Get-PaymentDate $Payment) -le (Get-Today))
+}
+function Get-InstalmentList($Item) {
+    <# The instalments, only while paying by deposit or instalments. #>
+    if ($Item.Paid -ne 'Deposit' -or -not $Item.Payments) { return @() }
+    return @($Item.Payments.ToArray())
+}
+function Get-NextPayment($Item) {
+    <# The next instalment still to come out, or $null. #>
+    if (-not (Test-OnOrder $Item)) { return $null }
+    return @(Get-InstalmentList $Item | Where-Object { -not (Test-PaymentGone $_) })[0]
+}
+function Get-PaidSoFar($Item) {
+    <# The deposit and the instalments that have come out. #>
+    $sum = Get-Number $Item.Deposit
+    foreach ($p in (Get-InstalmentList $Item)) { if (Test-PaymentGone $p) { $sum += $p.Amount } }
+    return $sum
+}
 function Get-StillToPay($Item) {
-    <# What's still to pay: nothing once paid in full, the price less the deposit, or the whole price. #>
+    <# What's still to pay: nothing once paid in full, the price less the deposit and the instalments that have come out, or the whole price. #>
     if ($Item.Paid -eq 'Yes' -or -not (Test-OnOrder $Item)) { return 0.0 }
     $p = Get-Number $Item.Price
-    if ($Item.Paid -eq 'Deposit') { return [Math]::Max(0.0, $p - (Get-Number $Item.Deposit)) }
+    if ($Item.Paid -eq 'Deposit') { return [Math]::Round([Math]::Max(0.0, $p - (Get-PaidSoFar $Item)), 2) }
     return $p
+}
+function Format-PaymentWhen($Payment) {
+    <# 'today', 'tomorrow', 'on Friday 18 December' (or 'on Friday 18 December 2027' in another year). #>
+    $d = Get-PaymentDate $Payment; $t = Get-Today
+    if ($d -eq $t) { return 'today' }
+    if ($d -eq $t.AddDays(1)) { return 'tomorrow' }
+    $fmt = if ($d.Year -eq $t.Year) { 'dddd d MMMM' } else { 'dddd d MMMM yyyy' }
+    return "on $($d.ToString($fmt, $script:UK))"
 }
 function Get-PaidText($Item) {
     switch ($Item.Paid) {
         'Yes' { return 'Paid in full' }
-        'Deposit' { if ("$($Item.Deposit)" -ne '') { return "Deposit paid ($(Format-Money $Item.Deposit))" } else { return 'Deposit paid' } }
+        'Deposit' {
+            $list = @(Get-InstalmentList $Item)
+            if (-not $list.Count) { if ("$($Item.Deposit)" -ne '') { return "Deposit paid ($(Format-Money $Item.Deposit))" } else { return 'Deposit paid' } }
+            $gone = @($list | Where-Object { Test-PaymentGone $_ }).Count
+            $parts = @()
+            if ("$($Item.Deposit)" -ne '') { $parts += "deposit $(Format-Money $Item.Deposit)" }
+            $parts += "$gone of $($list.Count) instalments"
+            return "$(Format-Money (Get-PaidSoFar $Item)) so far ($($parts -join ', '))"
+        }
         default { return 'Not paid yet' }
     }
 }
@@ -1005,13 +1056,32 @@ STYLES
         <TextBlock Text="Paid" Style="{StaticResource Label}"/>
         <StackPanel Orientation="Horizontal">
           <RadioButton x:Name="EdPaidNo" Content="Not yet" GroupName="Paid" Margin="0,2,18,0"/>
-          <RadioButton x:Name="EdPaidDeposit" Content="Deposit" GroupName="Paid" Margin="0,2,18,0"/>
+          <RadioButton x:Name="EdPaidDeposit" Content="Deposit or instalments" GroupName="Paid" Margin="0,2,18,0"/>
           <RadioButton x:Name="EdPaidYes" Content="Paid in full" GroupName="Paid" Margin="0,2,0,0"/>
         </StackPanel>
-        <DockPanel x:Name="EdDepositRow" Margin="0,8,0,0">
-          <TextBlock Text="Deposit paid" Foreground="{Soft}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-          <TextBox x:Name="EdDeposit" Style="{StaticResource ClearBox}" ToolTip="Such as 10"/>
-        </DockPanel>
+        <StackPanel x:Name="EdDepositRow" Margin="0,8,0,0">
+          <DockPanel>
+            <TextBlock Text="Deposit paid" Foreground="{Soft}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <TextBox x:Name="EdDeposit" Style="{StaticResource ClearBox}" ToolTip="Such as 10 (or leave it empty when there wasn't one)"/>
+          </DockPanel>
+          <DockPanel Margin="0,10,0,4">
+            <Button x:Name="BtnPayRemove" DockPanel.Dock="Right" Content="Remove" Style="{StaticResource Small}" Margin="0" ToolTip="Take the picked instalment off"/>
+            <TextBlock Text="Instalments: when each one comes out" Foreground="{Soft}" VerticalAlignment="Center"/>
+          </DockPanel>
+          <ListBox x:Name="EdPayments" Style="{StaticResource MiniList}" Height="96" DisplayMemberPath="Text"/>
+          <TextBlock x:Name="EdPayNote" Foreground="{Soft}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
+          <Grid Margin="0,6,0,0">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="6"/><ColumnDefinition Width="96"/><ColumnDefinition Width="6"/><ColumnDefinition Width="112"/><ColumnDefinition Width="6"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <TextBlock Text="Date" Foreground="{Soft}" FontSize="12" Margin="0,0,0,3"/>
+            <TextBlock Grid.Column="2" Text="Amount" Foreground="{Soft}" FontSize="12" Margin="0,0,0,3"/>
+            <TextBlock Grid.Column="4" Text="How many" Foreground="{Soft}" FontSize="12" Margin="0,0,0,3"/>
+            <TextBox x:Name="EdPayDate" Grid.Row="1" Style="{StaticResource ClearBox}" ToolTip="When it comes out, such as 18/12/2026"/>
+            <TextBox x:Name="EdPayAmount" Grid.Row="1" Grid.Column="2" Style="{StaticResource ClearBox}" ToolTip="How much, such as 25 (leave it empty to split what's left evenly)"/>
+            <ComboBox x:Name="EdPayTimes" Grid.Row="1" Grid.Column="4" Margin="0" ToolTip="More than one: the same day each month"/>
+            <Button x:Name="BtnPayAdd" Grid.Row="1" Grid.Column="6" Content="Add" Style="{StaticResource Small}" Margin="0" ToolTip="Add the instalment(s) to the list"/>
+          </Grid>
+        </StackPanel>
         <TextBlock Text="Web link (the product or your order)" Style="{StaticResource Label}"/>
         <TextBox x:Name="EdLink" Style="{StaticResource ClearBox}"/>
         <TextBlock Text="Notes" Style="{StaticResource Label}"/>
@@ -1036,7 +1106,7 @@ function Show-EditItem {
     $w.Title = if ($Item) { "Change: $($Item.Title)" } else { 'Add a pre-order' }
     $f = @{}
     foreach ($n in 'EdGlyph', 'EdPicture', 'BtnPicture', 'BtnNoPicture', 'EdTitle', 'EdKind', 'BtnEdition', 'EdEdition', 'EdDay', 'EdMonth', 'EdYear', 'EdDateNote',
-                   'BtnShop', 'EdShop', 'EdOrderRef', 'EdPrice', 'EdPaidNo', 'EdPaidDeposit', 'EdPaidYes', 'EdDepositRow', 'EdDeposit', 'EdLink', 'EdNotes', 'EdMessage', 'BtnSave', 'BtnCancel') { $f[$n] = $w.FindName($n) }
+                   'BtnShop', 'EdShop', 'EdOrderRef', 'EdPrice', 'EdPaidNo', 'EdPaidDeposit', 'EdPaidYes', 'EdDepositRow', 'EdDeposit', 'BtnPayRemove', 'EdPayments', 'EdPayNote', 'EdPayDate', 'EdPayAmount', 'EdPayTimes', 'BtnPayAdd', 'EdLink', 'EdNotes', 'EdMessage', 'BtnSave', 'BtnCancel') { $f[$n] = $w.FindName($n) }
     $src = if ($Item) { $Item } else { ConvertTo-Item ([pscustomobject]@{ Title = ''; Kind = $(if ($script:LastKind) { $script:LastKind } else { '4K Blu-Ray' }) }) }
     foreach ($k in $script:Kinds.Keys) { [void]$f.EdKind.Items.Add($k) }
     $f.EdKind.SelectedItem = $src.Kind
@@ -1052,6 +1122,61 @@ function Show-EditItem {
     & $showPaid
     foreach ($b in $f.EdPaidNo, $f.EdPaidDeposit, $f.EdPaidYes) { $b.Add_Checked($showPaid) }
     $state = @{ Saved = $null; Picture = $src.Picture; New = @() }
+    # Instalments: a working copy, saved with the rest.
+    $pays = New-Object System.Collections.ArrayList
+    foreach ($p in @($src.Payments)) { if ($p) { [void]$pays.Add([pscustomobject]@{ On = $p.On; Amount = $p.Amount }) } }
+    [void]$f.EdPayTimes.Items.Add('Once'); for ($n = 2; $n -le 12; $n++) { [void]$f.EdPayTimes.Items.Add("$n, monthly") }
+    $f.EdPayTimes.SelectedIndex = 0
+    $showPays = {
+        $sorted = @($pays.ToArray() | Sort-Object On)
+        $pays.Clear(); foreach ($p in $sorted) { [void]$pays.Add($p) }
+        $f.EdPayments.ItemsSource = @(foreach ($p in $sorted) {
+                $gone = if (Test-PaymentGone $p) { '  (paid)' } else { '' }
+                [pscustomobject]@{ P = $p; Text = "$((Get-PaymentDate $p).ToString('ddd d MMM yyyy', $script:UK))    $(Format-Money $p.Amount)$gone" } })
+        $sum = 0.0; foreach ($p in $sorted) { $sum += $p.Amount }
+        $dep = ConvertTo-Money $f.EdDeposit.Text; $pr = ConvertTo-Money $f.EdPrice.Text
+        $f.EdPayNote.Text = if (-not $sorted.Count) { 'None yet. Add each one, or the first with how many and the same day each month.' }
+            else {
+                $all = $sum + $(if ($dep) { [double]$dep } else { 0 })
+                $t = "$(Get-Plural $sorted.Count 'instalment') of $(Format-Money $sum)"
+                if ($dep) { $t += ", $(Format-Money $all) with the deposit" }
+                if ($pr -and [Math]::Abs($all - [double]$pr) -ge 0.01) { $t += ". The price is $(Format-Money $pr)" }
+                "$t."
+            }
+        $f.BtnPayRemove.IsEnabled = [bool]$sorted.Count
+    }
+    & $showPays
+    $f.EdDeposit.Add_TextChanged($showPays); $f.EdPrice.Add_TextChanged($showPays)
+    $f.BtnPayRemove.Add_Click({
+            $r = $f.EdPayments.SelectedItem
+            if (-not $r) { $f.EdMessage.Text = 'Pick the instalment to take off.'; return }
+            $pays.Remove($r.P); $f.EdMessage.Text = ''; & $showPays
+        })
+    $f.BtnPayAdd.Add_Click({
+            $d = ConvertTo-PayDate $f.EdPayDate.Text
+            if (-not $d) { $f.EdMessage.Text = 'The instalment''s date: type it like 18/12/2026.'; $f.EdPayDate.Focus() | Out-Null; return }
+            $times = $f.EdPayTimes.SelectedIndex + 1
+            $amt = ConvertTo-Money $f.EdPayAmount.Text
+            if ($null -eq $amt -or "$amt" -eq '0') { $f.EdMessage.Text = 'The amount can''t be read: type it like 25.'; $f.EdPayAmount.Focus() | Out-Null; return }
+            $each = @()
+            if ("$amt" -ne '') { for ($n = 0; $n -lt $times; $n++) { $each += [double]$amt } }
+            else {
+                # No amount: split what's left of the price evenly, the last one taking the odd pennies.
+                $pr = ConvertTo-Money $f.EdPrice.Text; $dep = ConvertTo-Money $f.EdDeposit.Text
+                if (-not $pr) { $f.EdMessage.Text = 'Type the amount, or the price first so what''s left can be split.'; $f.EdPayAmount.Focus() | Out-Null; return }
+                $left = [double]$pr - $(if ($dep) { [double]$dep } else { 0 }); foreach ($p in $pays) { $left -= $p.Amount }
+                $left = [Math]::Round($left, 2)
+                if ($left -le 0) { $f.EdMessage.Text = 'Nothing is left to pay: the deposit and instalments already make the price.'; return }
+                $part = [Math]::Floor($left / $times * 100) / 100
+                for ($n = 0; $n -lt $times; $n++) { $each += $(if ($n -eq $times - 1) { [Math]::Round($left - $part * ($times - 1), 2) } else { $part }) }
+            }
+            for ($n = 0; $n -lt $times; $n++) {
+                $day = $d.AddMonths($n)
+                [void]$pays.Add([pscustomobject]@{ On = $day.ToString('yyyy-MM-dd'); Amount = $each[$n] })
+            }
+            $f.EdPayDate.Text = ''; $f.EdPayAmount.Text = ''; $f.EdPayTimes.SelectedIndex = 0; $f.EdMessage.Text = ''
+            & $showPays
+        })
     $showPic = {
         $f.EdGlyph.Text = [string]$script:Kinds[[string]$f.EdKind.SelectedItem]
         $f.EdPicture.Source = Get-PictureImage $state.Picture
@@ -1102,6 +1227,7 @@ function Show-EditItem {
             $deposit = if ($paid -eq 'Deposit') { ConvertTo-Money $f.EdDeposit.Text } else { '' }
             if ($null -eq $deposit) { $f.EdMessage.Text = 'The deposit can''t be read: type it like 10, or leave it empty.'; $f.EdDeposit.Focus() | Out-Null; return }
             if ($paid -eq 'Deposit' -and "$deposit" -ne '' -and "$price" -ne '' -and [double]$deposit -gt [double]$price) { $f.EdMessage.Text = 'The deposit is more than the price.'; $f.EdDeposit.Focus() | Out-Null; return }
+            if ($paid -eq 'Deposit' -and ($f.EdPayDate.Text.Trim() -or $f.EdPayAmount.Text.Trim())) { $f.EdMessage.Text = 'Press Add to put that instalment on the list (or clear its boxes).'; $f.BtnPayAdd.Focus() | Out-Null; return }
             $twin = @($script:Items | Where-Object { $_ -ne $Item -and $_.Title -eq $title -and $_.Edition -eq $f.EdEdition.Text.Trim() -and (Test-OnOrder $_) })
             if ($twin.Count -and -not (Show-AppMessage "$title is already on order. Add it again?" 'Add a pre-order' 'Add again' 'Go back' $w)) { return }
             $t = if ($Item) { $Item } else { $src }
@@ -1117,6 +1243,7 @@ function Show-EditItem {
             $t.Title = $title; $t.Kind = [string]$f.EdKind.SelectedItem; $t.Edition = $f.EdEdition.Text.Trim()
             $t.Day = $day; $t.Month = $month; $t.Year = $year
             $t.Shop = $f.EdShop.Text.Trim(); $t.OrderRef = $f.EdOrderRef.Text.Trim(); $t.Price = $price; $t.Paid = $paid; $t.Deposit = $deposit
+            $t.Payments = New-List @(if ($paid -eq 'Deposit') { foreach ($p in $pays) { [pscustomobject][ordered]@{ On = $p.On; Amount = [double]$p.Amount } } })
             $t.Link = $f.EdLink.Text.Trim(); $t.Notes = $f.EdNotes.Text.Trim()
             $script:LastKind = $t.Kind
             $state.Saved = $t
@@ -1231,10 +1358,11 @@ function Export-ItemsCsv {
             Price = $(if ("$($i.Price)" -ne '') { ([double]$i.Price).ToString('0.00', $script:Inv) } else { '' })
             Paid = Get-PaidText $i
             ToPay = $(if ((Get-StillToPay $i) -gt 0) { (Get-StillToPay $i).ToString('0.00', $script:Inv) } else { '' })
+            NextPay = $(if ($np = Get-NextPayment $i) { "$(Format-Money $np.Amount) on $((Get-PaymentDate $np).ToString('d MMM yyyy', $script:UK))" } else { '' })
             Moved = $(if ($i.Changes.Count) { "$($i.Changes.Count)" } else { '' })
             Link = $i.Link; Notes = $i.Notes }
     }
-    Write-Csv $file @('Title', 'Kind', 'Edition', 'Release date', 'Days to go', 'Status', 'Shop', 'Order number', 'Price', 'Paid', 'Still to pay', 'Times the date moved', 'Link', 'Notes') @($rows) @('Days', 'Price', 'ToPay', 'Moved')
+    Write-Csv $file @('Title', 'Kind', 'Edition', 'Release date', 'Days to go', 'Status', 'Shop', 'Order number', 'Price', 'Paid', 'Still to pay', 'Next instalment', 'Times the date moved', 'Link', 'Notes') @($rows) @('Days', 'Price', 'ToPay', 'Moved')
     Set-Status "Saved $(Get-Plural @($rows).Count 'pre-order') to $file." 'Good'
 }
 
@@ -1259,9 +1387,24 @@ function Export-Calendar {
         if (Test-Link $i.Link) { [void]$lines.Add("URL:$($i.Link.Trim())") }
         [void]$lines.Add('END:VEVENT'); $n++
     }
+    # Instalments still to come out, each as an all-day event
+    $np = 0
+    foreach ($i in $script:Items.ToArray()) {
+        if (-not (Test-OnOrder $i)) { continue }
+        foreach ($p in (Get-InstalmentList $i)) {
+            if (Test-PaymentGone $p) { continue }
+            $d = Get-PaymentDate $p
+            $title = "Instalment: $(Format-Money $p.Amount) for $($i.Title)"
+            foreach ($l in 'BEGIN:VEVENT', "UID:$($i.Id)-$($p.On)@pre-order-countdown", "DTSTAMP:$stamp", "DTSTART;VALUE=DATE:$($d.ToString('yyyyMMdd'))",
+                "DTEND;VALUE=DATE:$($d.AddDays(1).ToString('yyyyMMdd'))", "SUMMARY:$(& $esc $title)", 'TRANSP:TRANSPARENT') { [void]$lines.Add($l) }
+            if ($i.Shop) { [void]$lines.Add("DESCRIPTION:$(& $esc "From $($i.Shop)")") }
+            [void]$lines.Add('END:VEVENT'); $np++
+        }
+    }
     [void]$lines.Add('END:VCALENDAR')
     [IO.File]::WriteAllText($file, (($lines -join "`r`n") + "`r`n"), (New-Object Text.UTF8Encoding $false))
-    Set-Status "Saved $(Get-Plural $n 'release date') to $file. Open it with your calendar to add them." 'Good'
+    $what = if ($np) { "$(Get-Plural $n 'release date') and $(Get-Plural $np 'instalment')" } else { Get-Plural $n 'release date' }
+    Set-Status "Saved $what to $file. Open it with your calendar to add them." 'Good'
 }
 
 function New-BackupZip([string]$Path) {
@@ -1491,6 +1634,10 @@ STYLES
                 <Button x:Name="BtnOpenLink" Content="Open link" Style="{StaticResource Small}" Margin="0,0,6,6"/>
                 <Button x:Name="BtnCopyRef" Content="Copy order number" Style="{StaticResource Small}" Margin="0,0,6,6"/>
               </WrapPanel>
+              <StackPanel x:Name="PaymentsPanel">
+                <TextBlock x:Name="PaymentsHead" Text="Instalments" Style="{StaticResource Section}"/>
+                <TextBlock x:Name="DtPayments" TextWrapping="Wrap" LineHeight="21"/>
+              </StackPanel>
               <StackPanel x:Name="ChangesPanel">
                 <TextBlock x:Name="ChangesHead" Text="Release date changes" Style="{StaticResource Section}"/>
                 <TextBlock x:Name="DtChanges" TextWrapping="Wrap" LineHeight="21"/>
@@ -1531,6 +1678,8 @@ function New-Row($Item) {
     if ($Item.Shop) { [void]$info.Add($Item.Shop) }
     if ("$($Item.Price)" -ne '') { [void]$info.Add((Format-Money $Item.Price)) }
     if ((Get-StillToPay $Item) -gt 0 -and $Item.Paid -ne 'No') { [void]$info.Add("$(Format-Money (Get-StillToPay $Item)) to pay") }
+    $np = Get-NextPayment $Item
+    if ($np) { [void]$info.Add("next payment $(Format-Money $np.Amount) on $((Get-PaymentDate $np).ToString('d MMM', $script:UK))") }
     if ($Item.Changes.Count) { [void]$info.Add("date moved $(if ($Item.Changes.Count -eq 1) { 'once' } elseif ($Item.Changes.Count -eq 2) { 'twice' } else { "$($Item.Changes.Count) times" })") }
     $tone = $d.Tone
     $big = switch ($tone) { 'Warn' { 'Warn' } 'Accent' { 'AccentInk' } 'Good' { 'Good' } default { 'Ink' } }
@@ -1576,6 +1725,11 @@ function Get-DueLine {
         [void]$lines.Add($t)
     }
     if ($soon.Count -gt 5) { [void]$lines.Add("And $($soon.Count - 5) more out soon.") }
+    # Instalments coming out within the warning time
+    $t0 = Get-Today; $warn = Get-WarnDays
+    $due = @(foreach ($i in $on) { foreach ($p in (Get-InstalmentList $i)) { $pd = Get-PaymentDate $p; if ($pd -ge $t0 -and ($pd - $t0).Days -le $warn) { [pscustomobject]@{ I = $i; P = $p; D = $pd } } } }) | Sort-Object D
+    foreach ($x in @($due | Select-Object -First 4)) { [void]$lines.Add("An instalment of $(Format-Money $x.P.Amount) for $($x.I.Title) comes out $(Format-PaymentWhen $x.P).") }
+    if (@($due).Count -gt 4) { [void]$lines.Add("And $(@($due).Count - 4) more instalments soon.") }
     $month = @($on | Where-Object { (Get-Precision $_) -eq 'Month' -and (Get-DueInfo $_).Due } | ForEach-Object { $_.Title })
     if ($month.Count) { [void]$lines.Add("Due this month (no day yet): $($month -join ', ').") }
     $late = @($on | Where-Object { (Get-DueInfo $_).Late } | Sort-Object { Get-SortDate $_ })
@@ -1684,6 +1838,16 @@ function Show-Detail {
     $ui.BtnOpenLink.Visibility = if (Test-Link $i.Link) { 'Visible' } else { 'Collapsed' }
     $ui.BtnCopyRef.Visibility = if ($i.OrderRef) { 'Visible' } else { 'Collapsed' }
     $ui.LinkRow.Visibility = if ((Test-Link $i.Link) -or $i.OrderRef) { 'Visible' } else { 'Collapsed' }
+    # Instalments, oldest first
+    $plist = @(Get-InstalmentList $i)
+    if ($plist.Count) {
+        $ui.PaymentsHead.Text = "Instalments ($(@($plist | Where-Object { Test-PaymentGone $_ }).Count) of $($plist.Count) paid)"
+        $ui.DtPayments.Text = (@($plist | ForEach-Object {
+                    $mark = if (Test-PaymentGone $_) { [char]0x2713 } else { [char]0x25CB }
+                    $left = if (Test-PaymentGone $_) { 'paid' } else { $n = ((Get-PaymentDate $_) - (Get-Today)).Days; if ($n -eq 1) { 'tomorrow' } else { "in $n days" } }
+                    "$mark  $((Get-PaymentDate $_).ToString('ddd d MMM yyyy', $script:UK))   $(Format-Money $_.Amount)   ($left)" })) -join "`n"
+        $ui.PaymentsPanel.Visibility = 'Visible'
+    } else { $ui.PaymentsPanel.Visibility = 'Collapsed' }
     # Date changes, newest first
     if ($i.Changes.Count) {
         $ui.ChangesHead.Text = "Release date changes ($($i.Changes.Count))"
@@ -1775,7 +1939,7 @@ try {
     foreach ($n in 'ImgLogo', 'TxtSummary', 'BtnExport', 'BtnBackup', 'BtnAdd', 'BtnSettings', 'BtnHelp', 'BtnAbout', 'TxtStatus', 'DuePanel', 'TxtDue', 'LstTabs', 'CmbKind',
                    'BtnClearFind', 'TxtFind', 'TxtFindHint', 'EmptyPanel', 'TxtEmpty', 'EmptyButtons', 'BtnEmptyAdd', 'LstItems', 'TxtPick', 'DetailPanel',
                    'DtGlyph', 'DtPicture', 'DtTitle', 'DtKind', 'DtWhen', 'DtDue', 'DtBig', 'DtSmall', 'BtnEdit', 'BtnSent', 'BtnArrived', 'BtnCancelled', 'BtnBack', 'BtnRemove',
-                   'DtFacts', 'LinkRow', 'BtnOpenLink', 'BtnCopyRef', 'ChangesPanel', 'ChangesHead', 'DtChanges', 'NotesPanel', 'DtNotes') { $ui[$n] = $window.FindName($n) }
+                   'DtFacts', 'LinkRow', 'BtnOpenLink', 'BtnCopyRef', 'PaymentsPanel', 'PaymentsHead', 'DtPayments', 'ChangesPanel', 'ChangesHead', 'DtChanges', 'NotesPanel', 'DtNotes') { $ui[$n] = $window.FindName($n) }
     $script:UI = $ui
     $ui.ImgLogo.Source = Get-AssetImage 'Pre-Order-Countdown.png'
 
