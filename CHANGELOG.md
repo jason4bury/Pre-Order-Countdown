@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.01] - 2026-12-14
+
+### Changed
+- The window opens bigger (1792 x 1114, or the whole screen on a smaller one), so every box shows in full.
+
 ## [1.00] - 2026-12-14
 First release.
 

@@ -31,7 +31,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "Pre-order Countdown v<version>".
 $script:AppName     = 'Pre-order Countdown'
-$script:AppVersion  = '1.00'
+$script:AppVersion  = '1.01'
 $script:Description = "PowerShell/WPF tool for counting down the days to things you've pre-ordered"
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/Pre-Order-Countdown'
@@ -1548,7 +1548,7 @@ function Restore-Backup {
 # ---------------------------------------------------------------------------
 $mainXaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Width="1240" Height="800" MinWidth="980" MinHeight="600" WindowStartupLocation="CenterScreen"
+        Width="1792" Height="1114" MinWidth="980" MinHeight="600" WindowStartupLocation="CenterScreen"
         FontFamily="Segoe UI" FontSize="14" Background="{Page}" Foreground="{Ink}">
   <Window.Resources>
 STYLES
@@ -2001,8 +2001,9 @@ try {
     $script:Window = $window
     $window.Title = "$script:AppName v$script:AppVersion"   # name and version, so the title bar always shows which build is running
     $area = [Windows.SystemParameters]::WorkArea
-    $window.Width  = [Math]::Min($area.Width, [Math]::Max(1240, $area.Width * 0.7))
-    $window.Height = [Math]::Min($area.Height, [Math]::Max(800, $area.Height * 0.8))
+    # Opens at 1792 x 1114 (Jason's size: every box shows in full), smaller only on a smaller screen.
+    $window.Width  = [Math]::Min($area.Width, 1792)
+    $window.Height = [Math]::Min($area.Height, 1114)
     $saved = @("$($script:Settings.Window)" -split ',' | Where-Object { $_ -ne '' })
     if ($saved.Count -ge 4) {
         $l = [double]$saved[0]; $tp = [double]$saved[1]; $wd = [double]$saved[2]; $ht = [double]$saved[3]
