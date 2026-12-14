@@ -13,7 +13,7 @@ Everything you've pre-ordered, and how many days until each one comes out.
 Pre-order Countdown is a PowerShell/WPF tool that keeps everything you've pre-ordered in one list and counts down the days until each one comes out, so you know what's coming, what you still have to pay and what should have turned up by now.
 
 - **Countdowns**: a big days-to-go number on every row, the soonest first. Release dates can be a day, just a month, just a year, or not known yet.
-- **Any kind of pre-order**: games, films, TV, music, books, gadgets, toys or anything else, with the edition or format (such as 4K Blu-ray, PS5 or Vinyl) and a cover picture if you want one.
+- **Kinds**: 4K Blu-Ray, Blu-Ray, CD, DVD, Lego, PS5 or Other, with the edition (such as Steelbook or Collector's edition) and a cover picture if you want one.
 - **The order details**: the shop, the order number (with a Copy button), the price, a web link, and whether it's paid for: not yet, a deposit (and how much), or in full, with what's still to pay.
 - **Dates that move**: change a release date and the old one is kept, so the details show every change and the list says how often it has slipped.
 - **Warnings in the app**: a banner lists what's out today and within the warning time (a week to start with), anything due this month, and anything whose day has passed but hasn't arrived.
@@ -54,7 +54,7 @@ Double-click **Build.cmd** in the repo folder. It reads `build.json`, checks eve
 ## 🚀 Usage
 
 1. Start Pre-order Countdown (the shortcut, the Start menu, or **Pre-order Countdown.cmd**).
-2. Press **Add pre-order** (Ctrl+N): what it is, the kind, the edition or format, and the release date (leave the day empty if only the month is known, and everything empty if it hasn't been announced). Add the shop, order number, price and whether it's paid if you like.
+2. Press **Add pre-order** (Ctrl+N): what it is, the kind, the edition, and the release date (leave the day empty if only the month is known, and everything empty if it hasn't been announced). Add the shop, order number, price and whether it's paid if you like.
 3. Watch the countdowns and the banner. When a date moves, **Change...** it: the old date is kept in the details.
 4. Press **On its way** when the shop sends it and **Arrived** when it's here.
 5. **Export...** saves a spreadsheet or a calendar file, and **Backup...** now and then keeps a copy of everything.

@@ -610,7 +610,7 @@ WHAT IT DOES
 Pre-order Countdown keeps everything you've pre-ordered in one list: games, films, music, books, gadgets or anything else. It counts down the days until each one comes out, remembers where you ordered it, the order number and what you still have to pay, and keeps a note every time a release date moves.
 
 ADDING A PRE-ORDER
-Add pre-order (or Ctrl+N) opens a form: what it is, the kind (Game, Film, TV, Music, Book, Gadget, Toy or Other) and the edition or format (such as 4K Blu-ray, PS5 or Vinyl; the arrow lists the ones you've used). The release date can be a day, just a month, just a year or not known yet: leave the day empty when only the month is known, and leave everything empty when it hasn't been announced.
+Add pre-order (or Ctrl+N) opens a form: what it is, the kind (4K Blu-Ray, Blu-Ray, CD, DVD, Lego, PS5 or Other) and the edition (such as Steelbook, Collector's edition or Signed; the arrow lists the ones you've used). The release date can be a day, just a month, just a year or not known yet: leave the day empty when only the month is known, and leave everything empty when it hasn't been announced.
 On the right: the shop (the arrow lists the shops you've used), the order number, the price, whether it's paid for (Not yet, Deposit paid with the amount, or Paid in full), a web link to the product or the order, and notes.
 Choose picture... puts a cover (or any picture) on it; until you do, it shows a picture for its kind.
 
@@ -672,7 +672,10 @@ $script:UK = [Globalization.CultureInfo]::GetCultureInfo('en-GB')
 $script:Inv = [Globalization.CultureInfo]::InvariantCulture
 $script:Items = New-Object 'System.Collections.Generic.List[object]'
 $script:MonthNames = @('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December')
-$script:Kinds = [ordered]@{ Game = [char]0xE7FC; Film = [char]0xE8B2; TV = [char]0xE7F4; Music = [char]0xE8D6; Book = [char]0xE736; Gadget = [char]0xE772; Toy = [char]0xE7B8; Other = [char]0xE719 }
+# The kinds, A-Z with Other last (Jason's list, 2026-12-14).
+$script:Kinds = [ordered]@{ '4K Blu-Ray' = [char]0xE8B2; 'Blu-Ray' = [char]0xE8B2; 'CD' = [char]0xE8D6; 'DVD' = [char]0xE8B2; 'Lego' = [char]0xE7B8; 'PS5' = [char]0xE7FC; 'Other' = [char]0xE719 }
+# Kinds from before the list changed, and the same names written another way.
+$script:OldKinds = @{ 'game' = 'PS5'; 'film' = 'Blu-Ray'; 'tv' = 'Blu-Ray'; 'music' = 'CD'; 'toy' = 'Lego'; 'book' = 'Other'; 'gadget' = 'Other'; '4k blu-ray' = '4K Blu-Ray'; 'blu-ray' = 'Blu-Ray'; 'cd' = 'CD'; 'dvd' = 'DVD'; 'lego' = 'Lego'; 'ps5' = 'PS5'; 'other' = 'Other' }
 
 function Get-Today {
     <# Today (POC_TODAY sets a made-up today, for tests and screenshots). #>
@@ -711,7 +714,7 @@ function ConvertTo-Item($o) {
     $i = [pscustomobject][ordered]@{
         Id = if ($o.Id) { [string]$o.Id } else { New-Id }
         Title = [string]$o.Title
-        Kind = if ($script:Kinds.Contains("$($o.Kind)")) { [string]$o.Kind } else { 'Other' }
+        Kind = if ($script:Kinds.Contains("$($o.Kind)")) { [string]$o.Kind } elseif ($script:OldKinds.ContainsKey("$($o.Kind)".ToLowerInvariant())) { $script:OldKinds["$($o.Kind)".ToLowerInvariant()] } else { 'Other' }
         Edition = [string]$o.Edition
         Day = Get-Int $o.Day; Month = Get-Int $o.Month; Year = Get-Int $o.Year
         Shop = [string]$o.Shop; OrderRef = [string]$o.OrderRef
@@ -973,10 +976,10 @@ STYLES
             <ComboBox x:Name="EdKind" Margin="0"/>
           </StackPanel>
           <StackPanel Grid.Column="2">
-            <TextBlock Text="Edition or format" Style="{StaticResource Label}"/>
+            <TextBlock Text="Edition" Style="{StaticResource Label}"/>
             <DockPanel>
               <Button x:Name="BtnEdition" DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE70D;" Margin="6,0,0,0" ToolTip="Editions and formats you've used"/>
-              <TextBox x:Name="EdEdition" Style="{StaticResource ClearBox}" ToolTip="Such as 4K Blu-ray, PS5, Vinyl or Collector's edition (or leave it empty)"/>
+              <TextBox x:Name="EdEdition" Style="{StaticResource ClearBox}" ToolTip="Such as Steelbook, Collector's edition or Signed (or leave it empty)"/>
             </DockPanel>
           </StackPanel>
         </Grid>
@@ -1034,7 +1037,7 @@ function Show-EditItem {
     $f = @{}
     foreach ($n in 'EdGlyph', 'EdPicture', 'BtnPicture', 'BtnNoPicture', 'EdTitle', 'EdKind', 'BtnEdition', 'EdEdition', 'EdDay', 'EdMonth', 'EdYear', 'EdDateNote',
                    'BtnShop', 'EdShop', 'EdOrderRef', 'EdPrice', 'EdPaidNo', 'EdPaidDeposit', 'EdPaidYes', 'EdDepositRow', 'EdDeposit', 'EdLink', 'EdNotes', 'EdMessage', 'BtnSave', 'BtnCancel') { $f[$n] = $w.FindName($n) }
-    $src = if ($Item) { $Item } else { ConvertTo-Item ([pscustomobject]@{ Title = ''; Kind = $(if ($script:LastKind) { $script:LastKind } else { 'Game' }) }) }
+    $src = if ($Item) { $Item } else { ConvertTo-Item ([pscustomobject]@{ Title = ''; Kind = $(if ($script:LastKind) { $script:LastKind } else { '4K Blu-Ray' }) }) }
     foreach ($k in $script:Kinds.Keys) { [void]$f.EdKind.Items.Add($k) }
     $f.EdKind.SelectedItem = $src.Kind
     [void]$f.EdDay.Items.Add('Day'); for ($n = 1; $n -le 31; $n++) { [void]$f.EdDay.Items.Add("$n") }
@@ -1231,7 +1234,7 @@ function Export-ItemsCsv {
             Moved = $(if ($i.Changes.Count) { "$($i.Changes.Count)" } else { '' })
             Link = $i.Link; Notes = $i.Notes }
     }
-    Write-Csv $file @('Title', 'Kind', 'Edition or format', 'Release date', 'Days to go', 'Status', 'Shop', 'Order number', 'Price', 'Paid', 'Still to pay', 'Times the date moved', 'Link', 'Notes') @($rows) @('Days', 'Price', 'ToPay', 'Moved')
+    Write-Csv $file @('Title', 'Kind', 'Edition', 'Release date', 'Days to go', 'Status', 'Shop', 'Order number', 'Price', 'Paid', 'Still to pay', 'Times the date moved', 'Link', 'Notes') @($rows) @('Days', 'Price', 'ToPay', 'Moved')
     Set-Status "Saved $(Get-Plural @($rows).Count 'pre-order') to $file." 'Good'
 }
 

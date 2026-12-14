@@ -10,7 +10,7 @@ All notable changes to this project are documented here. The format follows
 First release.
 
 ### Added
-- A list of pre-orders: title, kind (Game, Film, TV, Music, Book, Gadget, Toy or Other), edition or format, release date (a day, a month, a year or not known yet), shop, order number, price, paid (not yet, deposit or in full), web link, notes and a cover picture.
+- A list of pre-orders: title, kind (4K Blu-Ray, Blu-Ray, CD, DVD, Lego, PS5 or Other), edition, release date (a day, a month, a year or not known yet), shop, order number, price, paid (not yet, deposit or in full), web link, notes and a cover picture.
 - Countdowns: a big days-to-go number on each row, the soonest first; On order, Arrived, Cancelled and Everything tabs with counts; find with Clear; a Kind filter.
 - Release date changes kept with the day they were made, shown in the details and counted on the row.
 - Warnings in the app: a banner for what's out today and within the warning time (with what's still to pay), anything due this month, and anything out but not arrived.
