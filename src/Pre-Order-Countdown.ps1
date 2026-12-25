@@ -31,7 +31,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "Pre-order Countdown v<version>".
 $script:AppName     = 'Pre-order Countdown'
-$script:AppVersion  = '1.01'
+$script:AppVersion  = '1.02'
 $script:Description = "PowerShell/WPF tool for counting down the days to things you've pre-ordered"
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/Pre-Order-Countdown'
@@ -610,10 +610,10 @@ WHAT IT DOES
 Pre-order Countdown keeps everything you've pre-ordered in one list: games, films, music, books, gadgets or anything else. It counts down the days until each one comes out, remembers where you ordered it, the order number and what you still have to pay, and keeps a note every time a release date moves.
 
 ADDING A PRE-ORDER
-Add pre-order (or Ctrl+N) opens a form: what it is, the kind (4K Blu-Ray, Blu-Ray, CD, DVD, Lego, PS5 or Other) and the edition (such as Steelbook, Collector's edition or Signed; the arrow lists the ones you've used). The release date can be a day, just a month, just a year or not known yet: leave the day empty when only the month is known, and leave everything empty when it hasn't been announced.
+Add pre-order (or Ctrl+N) opens a form: what it is, the kind (4K Blu-Ray, Blu-Ray, CD, DVD, Lego, PS5 or Other) and the edition (such as Steelbook, Collector's edition or Signed; the arrow lists the ones you've used). The release date can be a day, just a month, just a year or not known yet: leave the day empty when only the month is known, and leave everything empty when it hasn't been announced. While the list is empty, Add a pre-order in the list does the same.
 On the right: the shop (the arrow lists the shops you've used), the order number, the price, whether it's paid for (Not yet, Deposit or instalments, or Paid in full), a web link to the product or the order, and notes.
 INSTALMENTS: some shops (such as Amazon) let you pay in parts. Pick Deposit or instalments, type the deposit if there was one, then add each instalment: the date it comes out (type it, or press the calendar button beside the box and pick the day) and how much. To add several at once, type the first date, pick how many (the same day each month) and press Add; leave the amount empty to split what's left of the price evenly. An instalment counts as paid once its day comes, so Still to pay goes down by itself. The row shows the next instalment, the banner warns you before one comes out, the details list them all with a tick for the ones gone, and the calendar file includes them.
-Choose picture... puts a cover (or any picture) on it; until you do, it shows a picture for its kind.
+Choose picture... puts a cover (or any picture) on it; until you do, it shows a picture for its kind. Clear picture takes your picture off again.
 
 RELEASE DATES THAT MOVE
 Release dates often slip. When you change the date of a pre-order, the old date is kept: the details list every change and when you made it, and the row says how many times it has moved.
@@ -623,7 +623,7 @@ On order shows everything still to come, the soonest first; anything without a d
 Orange means it's out within the warning time (a week to start with), or that its day has passed and it hasn't arrived yet.
 
 WHEN IT COMES
-Pick a pre-order and press On its way when the shop says it's been sent, and Arrived when it's in your hands (it notes the day). Cancelled moves it to the Cancelled tab, and Back on order puts it back on the list. Open link opens its web link.
+Pick a pre-order and press On its way when the shop says it's been sent, and Arrived when it's in your hands (it notes the day). Cancelled moves it to the Cancelled tab, and Back on order puts it back on the list. Open link opens its web link, and Copy order number copies the order number, ready to paste.
 
 THE BANNER
 The banner at the top lists what's out today and within the warning time, anything due this month, anything whose day has passed but hasn't arrived, what's still to pay for orders out soon, and instalments coming out within the warning time.

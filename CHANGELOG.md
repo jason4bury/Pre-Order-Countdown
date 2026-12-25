@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.02] - 2026-12-25
+
+### Changed
+- **Help** now names every button: Add a pre-order (in the empty list), Clear picture and Copy order number.
+
 ## [1.01] - 2026-12-14
 
 ### Changed
