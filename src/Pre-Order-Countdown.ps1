@@ -31,7 +31,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "Pre-order Countdown v<version>".
 $script:AppName     = 'Pre-order Countdown'
-$script:AppVersion  = '1.03'
+$script:AppVersion  = '1.04'
 $script:Description = "PowerShell/WPF tool for counting down the days to things you've pre-ordered"
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/Pre-Order-Countdown'
@@ -606,61 +606,118 @@ function Show-About {
 #  Help
 # ---------------------------------------------------------------------------
 $script:HelpText = @'
-WHAT IT DOES
+=== Getting started
+## What it does
 Pre-order Countdown keeps everything you've pre-ordered in one list: games, films, music, books, gadgets or anything else. It counts down the days until each one comes out, remembers where you ordered it, the order number and what you still have to pay, and keeps a note every time a release date moves.
-
-ADDING A PRE-ORDER
+## Adding a pre-order
 Add pre-order (or Ctrl+N) opens a form: what it is, the kind (4K Blu-Ray, Blu-Ray, CD, DVD, Lego, PS5 or Other) and the edition (such as Steelbook, Collector's edition or Signed; the arrow lists the ones you've used). The release date can be a day, just a month, just a year or not known yet: leave the day empty when only the month is known, and leave everything empty when it hasn't been announced. While the list is empty, Add a pre-order in the list does the same.
-On the right: the shop (the arrow lists the shops you've used), the order number, the price, whether it's paid for (Not yet, Deposit or instalments, or Paid in full), a web link to the product or the order, and notes.
-INSTALMENTS: some shops (such as Amazon) let you pay in parts. Pick Deposit or instalments, type the deposit if there was one, then add each instalment: the date it comes out (type it, or press the calendar button beside the box and pick the day) and how much. To add several at once, type the first date, pick how many (the same day each month) and press Add; leave the amount empty to split what's left of the price evenly. An instalment counts as paid once its day comes, so Still to pay goes down by itself. The row shows the next instalment, the banner warns you before one comes out, the details list them all with a tick for the ones gone, and the calendar file includes them.
-Choose picture... puts a cover (or any picture) on it; until you do, it shows a picture for its kind. Clear picture takes your picture off again.
+- On the right: the shop (the arrow lists the shops you've used), the order number, the price, whether it's paid for (Not yet, Deposit or instalments, or Paid in full), a web link to the product or the order, and notes.
+- Choose picture... puts a cover (or any picture) on it; until you do, it shows a picture for its kind. Clear picture takes your picture off again.
+## Instalments
+Some shops (such as Amazon) let you pay in parts. Pick Deposit or instalments, type the deposit if there was one, then add each instalment: the date it comes out (type it, or press the calendar button beside the box and pick the day) and how much.
+- To add several at once, type the first date, pick how many (the same day each month) and press Add; leave the amount empty to split what's left of the price evenly.
+- An instalment counts as paid once its day comes, so Still to pay goes down by itself.
+- The row shows the next instalment, the banner warns you before one comes out, the details list them all with a tick for the ones gone, and the calendar file includes them.
 
-RELEASE DATES THAT MOVE
-Release dates often slip. When you change the date of a pre-order, the old date is kept: the details list every change and when you made it, and the row says how many times it has moved.
-
-THE LIST
-On order shows everything still to come, the soonest first; anything without a day comes after the ones with one, and dates not known yet go last. The big number on each row is the days to go. Arrived shows what has come, the newest first, and Cancelled what you've cancelled. Everything shows the whole list. Kind shows one kind only, and Find shows only the pre-orders with all the words you type (title, edition, shop, order number and notes); Clear empties it.
+=== Your list
+## The list
+- On order shows everything still to come, the soonest first; anything without a day comes after the ones with one, and dates not known yet go last. The big number on each row is the days to go.
+- Arrived shows what has come, the newest first, and Cancelled what you've cancelled. Everything shows the whole list.
+- Kind shows one kind only, and Find shows only the pre-orders with all the words you type (title, edition, shop, order number and notes); Clear empties it.
 Orange means it's out within the warning time (a week to start with), or that its day has passed and it hasn't arrived yet.
-
-WHEN IT COMES
-Pick a pre-order and press On its way when the shop says it's been sent, and Arrived when it's in your hands (it notes the day). Cancelled moves it to the Cancelled tab, and Back on order puts it back on the list. Open link opens its web link, and Copy order number copies the order number, ready to paste.
-
-THE BANNER
+## Release dates that move
+Release dates often slip. When you change the date of a pre-order, the old date is kept: the details list every change and when you made it, and the row says how many times it has moved.
+## When it comes
+Pick a pre-order and press On its way when the shop says it's been sent, and Arrived when it's in your hands (it notes the day).
+- Cancelled moves it to the Cancelled tab, and Back on order puts it back on the list.
+- Open link opens its web link, and Copy order number copies the order number, ready to paste.
+## The banner
 The banner at the top lists what's out today and within the warning time, anything due this month, anything whose day has passed but hasn't arrived, what's still to pay for orders out soon, and instalments coming out within the warning time.
 
-EXPORT, CALENDAR AND BACKUPS
-Export... saves the whole list as a spreadsheet (CSV, opens in Excel), or a calendar file (.ics) of the release dates you know to the day, to add to Outlook, Google Calendar or a phone. Backup... saves everything as one zip file, and Restore a backup puts one back (what you had is saved first in the Backups folder, just in case).
-
-SETTINGS
+=== More
+## Export, calendar and backups
+- Export... saves the whole list as a spreadsheet (CSV, opens in Excel), or a calendar file (.ics) of the release dates you know to the day, to add to Outlook, Google Calendar or a phone.
+- Backup... saves everything as one zip file, and Restore a backup puts one back (what you had is saved first in the Backups folder, just in case).
+## Settings
 Settings has how many days before a release date to warn you, and the look (Light, Dark or the same as Windows; the look is used from the next start). Settings stays open after Save, so you can change something else; Close shuts it.
-
-WHERE YOUR LIST IS KEPT
+## Where your list is kept
 Everything is kept on this PC in %APPDATA%\Pre-order Countdown: orders.json, settings.json, the Pictures folder and the Backups folder. About shows the full path. Nothing is sent anywhere.
 '@
 
 function Show-Help {
+    <# Help, one page per topic (buttons along the top). -Topic opens a page, such as More. #>
+    param([string]$Topic = 'Getting started', $Owner = $script:Window)
     $x = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Width="720" Height="660" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
-        FontFamily="Segoe UI" FontSize="13.5" Background="{Card}" Foreground="{Ink}">
+        Width="1100" Height="880" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        FontFamily="Segoe UI" FontSize="14.5" Background="{Card}" Foreground="{Ink}">
   <Window.Resources>
 STYLES
   </Window.Resources>
-  <DockPanel Margin="22,18,22,16">
+  <DockPanel Margin="24,18,24,16">
+    <WrapPanel x:Name="HelpTabs" DockPanel.Dock="Top" Margin="0,0,0,14"/>
     <Button x:Name="HelpClose" DockPanel.Dock="Bottom" Content="Close" HorizontalAlignment="Right" MinWidth="80" Margin="0,14,0,0" IsCancel="True" IsDefault="True"/>
-    <ScrollViewer VerticalScrollBarVisibility="Auto"><TextBlock x:Name="HelpText" TextWrapping="Wrap" LineHeight="21" Margin="0,0,10,0"/></ScrollViewer>
+    <Border BorderBrush="{Line}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+      <ScrollViewer x:Name="HelpScroll" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="HelpHost" Margin="0,0,14,0" MaxWidth="880" HorizontalAlignment="Left"/></ScrollViewer>
+    </Border>
   </DockPanel>
 </Window>
 '@
-    $w = New-XamlWindow $x $script:Window
+    $w = New-XamlWindow $x $Owner
     $w.Title = "$script:AppName Help"
-    $tb = $w.FindName('HelpText')
+    $pages = [ordered]@{}
+    $name = ''
     foreach ($line in ($script:HelpText -split "`r?`n")) {
-        if ($tb.Inlines.Count) { $tb.Inlines.Add((New-Object Windows.Documents.LineBreak)) }
-        $run = New-Object Windows.Documents.Run $line
-        if ($line -cmatch '^[A-Z][A-Z ,?]+$') { $run.FontWeight = 'SemiBold'; $run.Foreground = Get-Brush 'Accent' }
-        $tb.Inlines.Add($run)
+        if ($line -match '^=== (.+)$') { $name = $Matches[1]; $pages[$name] = New-Object System.Collections.Generic.List[string]; continue }
+        if ($name) { $pages[$name].Add($line) }
     }
+    $state = @{ Window = $w; Pages = $pages; Host = $w.FindName('HelpHost'); Scroll = $w.FindName('HelpScroll'); Tabs = $w.FindName('HelpTabs'); Buttons = @{} }
+    $state.Show = {
+        param($st, [string]$Page)
+        $hostPanel = $st.Host
+        $hostPanel.Children.Clear()
+        foreach ($k in $st.Buttons.Keys) {
+            $b = $st.Buttons[$k]
+            if ($k -eq $Page) { $b.Style = $st.Window.FindResource('Accent') } else { $b.ClearValue([Windows.FrameworkElement]::StyleProperty) }
+        }
+        $title = New-Object Windows.Controls.TextBlock
+        $title.Text = $Page; $title.FontSize = 22; $title.FontWeight = 'SemiBold'; $title.Margin = '0,0,0,4'
+        [void]$hostPanel.Children.Add($title)
+        foreach ($line in $st.Pages[$Page]) {
+            if (-not $line.Trim()) { continue }
+            $tb = New-Object Windows.Controls.TextBlock
+            $tb.TextWrapping = 'Wrap'; $tb.LineHeight = 22
+            if ($line -match '^## (.+)$') {
+                $tb.Text = $Matches[1]; $tb.FontWeight = 'SemiBold'; $tb.FontSize = 16; $tb.Foreground = Get-Brush 'Accent'; $tb.Margin = '0,16,0,6'
+                [void]$hostPanel.Children.Add($tb); continue
+            }
+            $mark = ''
+            if ($line -match '^(\d+)\. (.+)$') { $mark = "$($Matches[1])."; $line = $Matches[2] }
+            elseif ($line -match '^- (.+)$') { $mark = [string][char]0x2022; $line = $Matches[1] }
+            if ($mark) {
+                $row = New-Object Windows.Controls.DockPanel
+                $row.Margin = '6,2,0,4'
+                $m = New-Object Windows.Controls.TextBlock
+                $m.Text = $mark; $m.Width = 26; $m.Foreground = Get-Brush 'Accent'; $m.FontWeight = 'SemiBold'; $m.LineHeight = 22
+                [Windows.Controls.DockPanel]::SetDock($m, 'Left')
+                $tb.Text = $line
+                [void]$row.Children.Add($m); [void]$row.Children.Add($tb)
+                [void]$hostPanel.Children.Add($row); continue
+            }
+            $tb.Text = $line; $tb.Margin = '0,0,0,6'
+            [void]$hostPanel.Children.Add($tb)
+        }
+        $st.Scroll.ScrollToTop()
+    }
+    foreach ($p in $pages.Keys) {
+        $b = New-Object Windows.Controls.Button
+        $b.Content = $p; $b.Margin = '0,0,8,8'; $b.MinWidth = 90; $b.Tag = @{ St = $state; Page = $p }
+        $b.Add_Click({ & $this.Tag.St.Show $this.Tag.St $this.Tag.Page })
+        $state.Buttons[$p] = $b
+        [void]$state.Tabs.Children.Add($b)
+    }
+    if (-not $pages.Contains($Topic)) { $Topic = @($pages.Keys)[0] }
+    & $state.Show $state $Topic
     $w.FindName('HelpClose').Add_Click({ [Windows.Window]::GetWindow($this).Close() })
     [void]$w.ShowDialog()
 }
